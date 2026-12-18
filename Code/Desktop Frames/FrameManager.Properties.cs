@@ -107,24 +107,7 @@ namespace Desktop_Frames
                             bool alwaysOnTop = value?.ToLower() == "true";
                             win.Topmost = alwaysOnTop;
 
-                            // --- BULLETPROOF FIX: Delay Native OS Call to beat WPF's internal queue ---
-                            win.Dispatcher.BeginInvoke(new Action(() =>
-                            {
-                                // Brute-force WPF to re-evaluate the handle state
-                                if (alwaysOnTop) { win.Topmost = false; win.Topmost = true; }
-
-                                var hwnd = new System.Windows.Interop.WindowInteropHelper(win).Handle;
-                                if (hwnd != IntPtr.Zero)
-                                {
-                                    IntPtr HWND_TOPMOST = new IntPtr(-1);
-                                    IntPtr HWND_NOTOPMOST = new IntPtr(-2);
-                                    uint SWP_NOMOVE = 0x0002;
-                                    uint SWP_NOSIZE = 0x0001;
-                                    uint SWP_NOACTIVATE = 0x0010;
-
-                                    SetWindowPos(hwnd, alwaysOnTop ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                                }
-                            }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                            if (!alwaysOnTop) win.LowerToDesktop();
 
                             LogManager.Log(LogManager.LogLevel.Debug, LogManager.LogCategory.FrameUpdate, $"Set Topmost to {alwaysOnTop} for frame '{frame.Title}'");
                         }

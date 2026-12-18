@@ -18,6 +18,29 @@ internal enum FrameResizeEdges
 
 public class NonActivatingWindow : Window
 {
+    private const int WM_WINDOWPOSCHANGING = 0x0046;
+    private const uint SWP_NOZORDER = 0x0004;
+    private static readonly IntPtr Bottom = new IntPtr(1);
+    private static readonly int TaskbarCreated = RegisterWindowMessage("TaskbarCreated");
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int RegisterWindowMessage(string message);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowPosition
+    {
+        public IntPtr Handle, InsertAfter;
+        public int X, Y, Width, Height;
+        public uint Flags;
+    }
+
+    internal void LowerToDesktop()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (!Topmost && handle != IntPtr.Zero)
+            LayoutDisplays.SetWindowPos(handle, Bottom, 0, 0, 0, 0, 0x13); // No move, size or activation.
+    }
+
     private const int WM_SYSCOMMAND = 0x0112;
     private const int WM_NCHITTEST = 0x0084;
     private const int HTBOTTOM = 15;
@@ -62,6 +85,7 @@ public class NonActivatingWindow : Window
         hwndSource.AddHook(WndProc);
         SetWindowLong(new WindowInteropHelper(this).Handle, GWL_EXSTYLE, GetWindowLong(new WindowInteropHelper(this).Handle, GWL_EXSTYLE) | WS_EX_NOACTIVATE);
         SetupIdleTimer();
+        IsVisibleChanged += (_, _) => { if (IsVisible) LowerToDesktop(); };
     }
 
     protected override void OnClosed(EventArgs e)
@@ -78,6 +102,19 @@ public class NonActivatingWindow : Window
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+
+        if (msg == WM_WINDOWPOSCHANGING && !Topmost && lParam != IntPtr.Zero)
+        {
+            // Keep normal frames below applications, including on restore and mouse activation.
+            var position = Marshal.PtrToStructure<WindowPosition>(lParam);
+            if ((position.Flags & SWP_NOZORDER) == 0 && position.InsertAfter != Bottom)
+            {
+                position.InsertAfter = Bottom;
+                Marshal.StructureToPtr(position, lParam, false);
+            }
+        }
+        if (TaskbarCreated != 0 && msg == TaskbarCreated)
+            Dispatcher.BeginInvoke(new Action(LowerToDesktop));
 
         if (msg == WM_NCHITTEST && CanResizeFromBorder &&
             LayoutDisplays.GetWindowRect(hwnd, out var windowRect))

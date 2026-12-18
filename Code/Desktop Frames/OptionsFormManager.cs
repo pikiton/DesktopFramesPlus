@@ -57,7 +57,7 @@ namespace Desktop_Frames
                 {
                     Title = Strings.OptionsTitle,
                     Width = 800,
-                    Height = 850,
+                    Height = Math.Min(850, SystemParameters.WorkArea.Height),
                     WindowStartupLocation = WindowStartupLocation.CenterScreen,
                     ResizeMode = ResizeMode.NoResize,
                     WindowStyle = WindowStyle.None,
@@ -207,7 +207,12 @@ namespace Desktop_Frames
                 CreateTabButton(tabPanel, pages[index].Title, index, pages[index].Accent);
 
             contentBorder.Child = _tabControl;
-            Grid.SetColumn(tabPanel, 0); contentGrid.Children.Add(tabPanel);
+            contentGrid.Children.Add(new ScrollViewer
+            {
+                Content = tabPanel,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            });
             Grid.SetColumn(contentBorder, 1); contentGrid.Children.Add(contentBorder);
             mainGrid.Children.Add(contentGrid);
             return tabPanel;
@@ -229,7 +234,7 @@ namespace Desktop_Frames
                 Content = title,
                 ContentTemplate = new DataTemplate { VisualTree = label },
                 Tag = accent,
-                Height = 40,
+                MinHeight = 40,
                 FontFamily = new FontFamily("Segoe UI"),
                 FontSize = 14,
                 FontWeight = FontWeights.Bold,

@@ -43,6 +43,9 @@ namespace Desktop_Frames.Layouts
 
         internal static List<LayoutMonitor> Read()
         {
+            // This process uses system-aware WPF coordinates. Screen.WorkingArea and
+            // GetWindowRect are already virtualized on secondary displays. Applying
+            // the physical monitor DPI again would shift both negative and positive origins.
             double scale;
             using (var graphics = Graphics.FromHwnd(IntPtr.Zero))
                 scale = graphics.DpiX / 96.0;

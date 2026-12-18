@@ -77,32 +77,8 @@ namespace Desktop_Frames.Layouts
                     profile = currentProfile;
                     store = new LayoutStore(profile);
                     intended = null;
-                    intended = store.LoadIntended();
                     lastCleanupDay = DateTime.MinValue;
                 }
-                displays = ReadDisplays();
-                if (intended == null)
-                {
-                    // Seed from persisted positions, before Windows or auto-reposition can move the windows.
-                    intended = CaptureData(displays);
-                    store.SaveIntended(intended);
-                    store.Snapshot(intended, "manual", Strings.LayoutInitial);
-                }
-                paused = !LayoutResolver.CanRestore(intended, displays);
-                if (!paused) ApplyData(intended, displays);
-                SetStatus(paused ? "LayoutWaiting" : "LayoutProtected");
-
-                // This runs before startup creates or repositions the frame windows.
-                if (paused && (displays.Count < intended.Monitors.Count ||
-                    intended.Monitors.Any(monitor => LayoutResolver.Match(monitor, intended.Monitors, displays) == null)))
-                {
-                    try
-                    {
-                        if (store.SaveMonitorRecovery(intended)) SnapshotsChanged?.Invoke(profile);
-                    }
-                    catch (Exception ex) { Report(ex); }
-                }
-
                 if (!subscribed)
                 {
                     SystemEvents.DisplaySettingsChanging += OnDisplayChange;
@@ -122,6 +98,30 @@ namespace Desktop_Frames.Layouts
                 dailyTimer.Tick -= DailyTick;
                 dailyTimer.Tick += DailyTick;
                 dailyTimer.Start();
+
+                // Register before the first read: device identities may be unavailable at login.
+                paused = true;
+                intended ??= store.LoadIntended();
+                displays = ReadDisplays();
+                if (intended == null)
+                {
+                    SetStatus("LayoutWaiting");
+                    return;
+                }
+                // Place provisionally before showing the windows. Do not write during startup.
+                if (LayoutResolver.CanRestore(intended, displays)) ApplyData(intended, displays);
+                SetStatus("LayoutWaiting");
+
+                // This runs before startup creates or repositions the frame windows.
+                if (displays.Count < intended.Monitors.Count ||
+                    intended.Monitors.Any(monitor => LayoutResolver.Match(monitor, intended.Monitors, displays) == null))
+                {
+                    try
+                    {
+                        if (store.SaveMonitorRecovery(intended)) SnapshotsChanged?.Invoke(profile);
+                    }
+                    catch (Exception ex) { Report(ex); }
+                }
             }
             catch (Exception ex) { paused = true; Report(ex); }
         }
@@ -129,16 +129,7 @@ namespace Desktop_Frames.Layouts
         public static void CompleteLoad()
         {
             loading = false;
-            if (!Ready) return;
-            if (paused)
-            {
-                StartDisplayCheck();
-                return;
-            }
-
-            // Initialize already matched the displays. Only a display change
-            // should suspend edits and start a recovery check from this state.
-            ApplyWindows();
+            if (store != null) StartDisplayCheck();
         }
 
         private static SavedLayout CaptureData(List<LayoutMonitor> monitors)
@@ -168,7 +159,11 @@ namespace Desktop_Frames.Layouts
             try
             {
                 var current = ReadDisplays();
-                if (!LayoutResolver.CanRestore(intended!, current)) { Pause(); return; }
+                if (Topology(current) != Topology(displays) || !LayoutResolver.CanRestore(intended!, current))
+                {
+                    Pause();
+                    return;
+                }
                 displays = current;
                 StopSettling(window);
                 editing.Add(window);
@@ -669,22 +664,53 @@ namespace Desktop_Frames.Layouts
 
         private static void CheckDisplays()
         {
-            if (!Ready || loading || editing.Count > 0 || settling.Count > 0) return;
+            if (store == null || loading || editing.Count > 0 || settling.Count > 0) return;
             try
             {
                 var current = ReadDisplays();
                 string topology = Topology(current);
                 stableSamples = topology == lastTopology ? stableSamples + 1 : 0;
                 lastTopology = topology;
-                if (stableSamples < 2 || !LayoutResolver.CanRestore(intended!, current)) { paused = true; return; }
+                if (stableSamples < 2) return;
+                if (intended == null)
+                {
+                    // Retry a failed load first; a damaged file must never be treated as absent.
+                    intended = store.LoadIntended();
+                    if (intended == null)
+                    {
+                        var seed = CaptureData(current);
+                        store.SaveIntended(seed);
+                        intended = seed;
+                        store.Snapshot(seed, "manual", Strings.LayoutInitial);
+                    }
+                }
+                if (!LayoutResolver.CanRestore(intended, current))
+                {
+                    SetStatus("LayoutWaiting");
+                    return;
+                }
                 displays = current;
                 ApplyWindows();
+                // A display change may have arrived while native windows were moving.
+                if (Topology(ReadDisplays()) != topology)
+                {
+                    Pause();
+                    return;
+                }
                 paused = false;
                 SyncMembership();
-                SetStatus("LayoutRecovered");
-                displayTimer!.Stop();
+                if (!paused)
+                {
+                    SetStatus("LayoutRecovered");
+                    displayTimer!.Stop();
+                }
             }
-            catch (Exception ex) { paused = true; Report(ex); }
+            catch (Exception ex)
+            {
+                stableSamples = 0;
+                paused = true;
+                Report(ex);
+            }
         }
 
         private static void QueueSnapshot()

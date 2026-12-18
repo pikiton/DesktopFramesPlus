@@ -265,14 +265,15 @@ namespace Desktop_Frames.Layouts
             // Column 2: Save New Snapshot Section
             var savePanel = new Grid { Margin = new Thickness(10) };
             savePanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            savePanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
+            savePanel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             _snapshotName.Text = Strings.LayoutMyLayout;
             _snapshotName.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(_snapshotName, 0);
             savePanel.Children.Add(_snapshotName);
 
-            var btnSave = CreateStyledButton(Strings.LayoutBtnSave ?? "Save", Color.FromRgb(34, 139, 34), 70, 30);
+            var btnSave = CreateStyledButton(Strings.LayoutBtnSave ?? "Save", Color.FromRgb(34, 139, 34), double.NaN, 30);
+            btnSave.Padding = new Thickness(10, 0, 10, 0);
             btnSave.Margin = new Thickness(10, 0, 0, 0);
             btnSave.VerticalAlignment = VerticalAlignment.Center;
             btnSave.Click += async (s, e) => await RunAsync(SaveSnapshotAsync);
@@ -307,7 +308,8 @@ namespace Desktop_Frames.Layouts
             retentionPanel.Children.Add(valuesGrid);
 
             // Maroon Button placed below the values
-            var btnApplyRetention = CreateStyledButton(Strings.LayoutApplyRetention, Color.FromRgb(128, 0, 0), 160, 30); // Maroon color
+            var btnApplyRetention = CreateStyledButton(Strings.LayoutApplyRetention, Color.FromRgb(128, 0, 0), double.NaN, 30);
+            btnApplyRetention.Padding = new Thickness(12, 0, 12, 0);
             btnApplyRetention.HorizontalAlignment = HorizontalAlignment.Right;
             btnApplyRetention.Margin = new Thickness(0, 12, 0, 0); // Space between textboxes and button
             btnApplyRetention.Click += async (s, e) => await RunAsync(ApplyRetentionAsync);

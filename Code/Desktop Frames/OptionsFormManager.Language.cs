@@ -110,28 +110,37 @@ namespace Desktop_Frames
                 Margin = new Thickness(15, 0, 15, 12)
             };
 
-            // Row 1: Export and Import Side-by-Side
-            StackPanel btnRow1 = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+            var btnRow1 = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+            btnRow1.ColumnDefinitions.Add(new ColumnDefinition());
+            btnRow1.ColumnDefinitions.Add(new ColumnDefinition());
 
-            Button exportTemplate = CreateStyledButton(Strings.BtnExportTemplate, Color.FromRgb(255, 152, 0)); // Orange
-            exportTemplate.Width = 190;
-            exportTemplate.Height = 45;
-            exportTemplate.Margin = new Thickness(0, 0, 10, 0); // 10px Gap between the buttons
+            Button LanguageButton(string text, Color color)
+            {
+                var button = CreateStyledButton(text, color);
+                button.MinHeight = 45;
+                button.Padding = new Thickness(8, 5, 8, 5);
+                var label = new FrameworkElementFactory(typeof(TextBlock));
+                label.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding());
+                label.SetValue(TextBlock.TextWrappingProperty, TextWrapping.Wrap);
+                label.SetValue(TextBlock.TextAlignmentProperty, TextAlignment.Center);
+                button.ContentTemplate = new DataTemplate { VisualTree = label };
+                return button;
+            }
+
+            var exportTemplate = LanguageButton(Strings.BtnExportTemplate, Color.FromRgb(255, 152, 0));
+            exportTemplate.Margin = new Thickness(0, 0, 5, 0);
             exportTemplate.Click += (s, e) => ExportLanguageTemplate();
 
-            Button importa = CreateStyledButton(Strings.BtnImportLanguagePack, Color.FromRgb(34, 139, 34)); // Green
-            importa.Width = 190;
-            importa.Height = 45;
+            var importa = LanguageButton(Strings.BtnImportLanguagePack, Color.FromRgb(34, 139, 34));
+            Grid.SetColumn(importa, 1);
+            importa.Margin = new Thickness(5, 0, 0, 0);
             importa.Click += (s, e) => ImportLanguagePack();
 
             btnRow1.Children.Add(exportTemplate);
             btnRow1.Children.Add(importa);
 
             // Row 2: Open Folder
-            Button apri = CreateStyledButton(Strings.BtnOpenLanguagesFolder, Color.FromRgb(0, 123, 191)); // Blue
-            apri.Width = 190;
-            apri.Height = 45;
-            apri.HorizontalAlignment = HorizontalAlignment.Left;
+            var apri = LanguageButton(Strings.BtnOpenLanguagesFolder, Color.FromRgb(0, 123, 191));
             apri.Click += (s, e) =>
             {
                 try

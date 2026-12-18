@@ -64,10 +64,6 @@ namespace Desktop_Frames
             public POINT ptMaxTrackSize;
         }
 
-        [DllImport("user32.dll")]
-        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
-
-
         // Tracks temporary navigation paths for Portal frames. Key: frameId, Value: CurrentPath
         private static Dictionary<string, string> _portalNavigationStates = new Dictionary<string, string>();
 
@@ -352,6 +348,7 @@ namespace Desktop_Frames
                 Background = System.Windows.Media.Brushes.Transparent,
                 Title = frame.Title?.ToString() ?? "New Frame", // Handle null title
                 ShowInTaskbar = false,
+                ShowActivated = false,
                 WindowStyle = WindowStyle.None,
                 Content = cborder,
                 ResizeMode = NonActivatingWindow.GetFrameResizeMode(frame.IsLocked?.ToString().ToLower() == "true"),

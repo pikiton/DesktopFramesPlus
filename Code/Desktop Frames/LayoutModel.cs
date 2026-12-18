@@ -101,9 +101,11 @@ namespace Desktop_Frames.Layouts
             if (saved.Monitors.Count == 0 || saved.Monitors.Count != current.Count) return false;
             var matches = saved.Monitors.Select(m => Match(m, saved.Monitors, current)).ToList();
             if (matches.Any(m => m == null) || matches.Select(m => m!.Id).Distinct().Count() != matches.Count) return false;
-            // Renumbering and changed desktop origins are fine. A temporary lower resolution is not.
-            return saved.Monitors.Zip(matches, (a, b) => Math.Abs(a.Width - b!.Width) < 2 &&
-                Math.Abs(a.Height - b.Height) < 2 && Math.Abs(a.Scale - b.Scale) < .01).All(x => x);
+            // Identity determines placement. Taskbar, scaling and resolution changes
+            // affect the projection only; never replace the saved frame coordinates here.
+            return current.All(m => !string.IsNullOrWhiteSpace(m.Id) &&
+                double.IsFinite(m.Width) && m.Width > 0 && double.IsFinite(m.Height) && m.Height > 0 &&
+                double.IsFinite(m.Scale) && m.Scale > 0);
         }
 
         public static (double X, double Y, double Width, double Height) Resolve(LayoutFrame frame, LayoutMonitor monitor)

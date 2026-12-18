@@ -283,11 +283,7 @@ namespace Desktop_Frames
                         if (frameWindow.WindowState == WindowState.Minimized)
                             frameWindow.WindowState = WindowState.Normal;
 
-                        if (!frameWindow.IsVisible)
-                            frameWindow.Show();
-
-                        frameWindow.Topmost = true;
-                        frameWindow.Topmost = false;
+                        if (frameWindow.IsVisible) frameWindow.LowerToDesktop();
                     }
                     catch { }
                 }
